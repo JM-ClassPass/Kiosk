@@ -182,7 +182,7 @@ function buildAttendanceCardHtml() {
                 <span id="dash-attendance-count" class="att-count-pill">0 Here</span>
             </div>
             <div class="att-pill" role="group" aria-label="Attendance view">
-                <button type="button" id="att-view-present" class="att-pill-btn att-pill-active" aria-pressed="true">Present</button>
+                <button type="button" id="att-view-present" class="att-pill-btn att-pill-active" aria-pressed="true">Present <span id="att-present-count" class="att-pill-count"></span></button>
                 <button type="button" id="att-view-absent" class="att-pill-btn" aria-pressed="false">Absent <span id="att-absent-count" class="att-pill-count"></span></button>
             </div>
             <div class="flex justify-between items-center mb-1.5 bg-slate-50 rounded-lg px-2 py-1 gap-2">
@@ -229,6 +229,8 @@ function renderAttendance() {
     const absentAll = rosterAll.filter(r => !hereIds.has(r.id)).sort((x, y) => x.sortKey.localeCompare(y.sortKey));
     const absentShown = attendanceGroupFilter ? absentAll.filter(r => r.group === attendanceGroupFilter) : absentAll;
 
+    const presentCountEl = document.getElementById('att-present-count');
+    if (presentCountEl) presentCountEl.textContent = shown.length;
     const absentCountEl = document.getElementById('att-absent-count');
     if (absentCountEl) absentCountEl.textContent = absentShown.length;
     const btnPresent = document.getElementById('att-view-present');
