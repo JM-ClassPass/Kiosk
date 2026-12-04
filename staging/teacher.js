@@ -157,6 +157,7 @@ let pendingApprovalsData = {};
 let attendanceData = {}; // { studentId: { studentName, lunch, lunchCode, group, timestamp } } - only used when the room has attendance enabled
 let attendanceGroupFilter = '';
 let logsData = {};
+let attendanceView = 'present'; // 'present' | 'absent' (pill toggle on the Attendance card)
 let rosterData = {}; // for the Manual Pass Override search — not currently rendered as a full roster view here, just used for name lookups
 let currentSort = 'last';
 
@@ -179,6 +180,10 @@ function buildAttendanceCardHtml() {
             <div class="flex justify-between items-center mb-1.5">
                 <h3 class="font-bold text-base flex items-center gap-1.5"><span>✅</span> Attendance</h3>
                 <span id="dash-attendance-count" class="att-count-pill">0 Here</span>
+            </div>
+            <div class="att-pill" role="group" aria-label="Attendance view">
+                <button type="button" id="att-view-present" class="att-pill-btn att-pill-active" aria-pressed="true">Present</button>
+                <button type="button" id="att-view-absent" class="att-pill-btn" aria-pressed="false">Absent <span id="att-absent-count" class="att-pill-count"></span></button>
             </div>
             <div class="flex justify-between items-center mb-1.5 bg-slate-50 rounded-lg px-2 py-1 gap-2">
                 <div id="attendance-lunch-tally" class="att-tally"></div>
@@ -211,7 +216,54 @@ function renderAttendance() {
     const shown = attendanceGroupFilter ? all.filter(a => (a.group || '') === attendanceGroupFilter) : all;
     shown.sort((x, y) => (x.studentName || '').localeCompare(y.studentName || ''));
 
+    // Absent = on the roster but not currently checked in today. (A student
+    // who checked out for the day shows here too; that is how the teacher
+    // asked for it.) Same group filter as the Present view.
+    const hereIds = new Set(all.map(a => a.id));
+    const rosterAll = Object.entries(rosterData).map(([id, st]) => ({
+        id,
+        name: `${(st && st.firstName) || ''} ${(st && st.lastName) || ''}`.trim() || id,
+        sortKey: `${(st && st.lastName) || ''} ${(st && st.firstName) || ''}`.trim().toLowerCase(),
+        group: (st && st.group) || ''
+    }));
+    const absentAll = rosterAll.filter(r => !hereIds.has(r.id)).sort((x, y) => x.sortKey.localeCompare(y.sortKey));
+    const absentShown = attendanceGroupFilter ? absentAll.filter(r => r.group === attendanceGroupFilter) : absentAll;
+
+    const absentCountEl = document.getElementById('att-absent-count');
+    if (absentCountEl) absentCountEl.textContent = absentShown.length;
+    const btnPresent = document.getElementById('att-view-present');
+    const btnAbsent = document.getElementById('att-view-absent');
+    if (btnPresent && btnAbsent) {
+        const absentView = attendanceView === 'absent';
+        btnPresent.classList.toggle('att-pill-active', !absentView);
+        btnAbsent.classList.toggle('att-pill-active', absentView);
+        btnPresent.setAttribute('aria-pressed', String(!absentView));
+        btnAbsent.setAttribute('aria-pressed', String(absentView));
+    }
+
     const opts = (APP_CONFIG.attendance && APP_CONFIG.attendance.lunchOptions) || [];
+
+    if (attendanceView === 'absent') {
+        countEl.textContent = `${absentShown.length} Absent`;
+        tallyEl.innerHTML = `On roster: <span class="att-tally-num">${attendanceGroupFilter ? rosterAll.filter(r => r.group === attendanceGroupFilter).length : rosterAll.length}</span>`;
+        if (rosterAll.length === 0) {
+            detail.className = 'att-detail';
+            detail.innerHTML = 'No students on the roster yet.';
+        } else if (absentShown.length === 0) {
+            detail.className = 'att-detail';
+            detail.innerHTML = 'Everyone is checked in.';
+        } else {
+            detail.className = 'att-detail att-detail-filled';
+            detail.innerHTML = absentShown.map(r => `
+                <div class="att-row">
+                    <span class="att-name">${escapeHtml(r.name)}</span>
+                    <span class="att-meta">${r.group ? `<span class="att-group-badge">${escapeHtml(r.group)}</span>` : ''}</span>
+                </div>
+            `).join('');
+        }
+        return;
+    }
+
     countEl.textContent = `${shown.length} Here`;
     tallyEl.innerHTML = opts.map(o => `${escapeHtml(o.icon || '')} ${escapeHtml(o.label)}: <span class="att-tally-num">${shown.filter(a => a.lunchCode === o.code).length}</span>`).join(' &nbsp;&middot;&nbsp; ');
 
@@ -801,6 +853,10 @@ if (attendanceOn) {
             renderAttendance();
         });
     }
+    const attViewPresent = document.getElementById('att-view-present');
+    const attViewAbsent = document.getElementById('att-view-absent');
+    if (attViewPresent) attViewPresent.addEventListener('click', () => { attendanceView = 'present'; renderAttendance(); });
+    if (attViewAbsent) attViewAbsent.addEventListener('click', () => { attendanceView = 'absent'; renderAttendance(); });
     const attClearAll = document.getElementById('attendance-clear-all');
     if (attClearAll) attClearAll.addEventListener('click', () => window.attendanceCheckOutAll());
 }
@@ -879,6 +935,7 @@ onValue(ref(db, 'system_logs'), s => {
 });
 onValue(ref(db, 'classroom_roster'), s => {
     rosterData = s.val() || {};
+    if (attendanceOn) renderAttendance();
 });
 
 // ==========================================
