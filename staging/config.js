@@ -252,7 +252,7 @@ if (roomConfig.passOverrides) {
 }
 
 export const APP_CONFIG = {
-  version: "***v3.1.2***",
+  version: "***v3.1.3***",
   ...roomConfig
 };
 
