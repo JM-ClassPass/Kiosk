@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ClassPass App</title>
+<!--
+  ClassPass app launcher.
+
+  This page is what the Android app opens. It is a normal web page, so it is
+  updated by pushing to GitHub like the rest of ClassPass - no new APK needed.
+
+  First run on a device: pick the room, pick the mode, set a PIN. The choice is
+  remembered on the device. Every later launch goes straight to that room.
+  To change it: tap the top-right corner 5 times quickly, enter the PIN.
+
+  The kiosk/dashboard runs in a full-screen frame below, so it behaves exactly
+  as it does in a browser. This file does not touch config.js or any Firebase
+  code, and it works the same from /staging/ and from the live site (the frame
+  loads the pages next to this file).
+-->
+<style>
+  :root{--green:#0B4F2C;--green2:#166534;--ink:#0f172a;--mute:#64748b;--line:#e2e8f0;--bg:#f0f4f8;}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:var(--bg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);-webkit-user-select:none;user-select:none}
+  .hidden{display:none !important}
+  /* ---------- setup ---------- */
+  #setup{min-height:100%;display:flex;flex-direction:column;align-items:center;padding:28px 16px 40px}
+  #setup .card{width:100%;max-width:560px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 6px 24px rgba(15,23,42,.08)}
+  h1{margin:0 0 4px;font-size:24px;color:var(--green)}
+  .sub{margin:0 0 18px;color:var(--mute);font-size:14px}
+  h2{margin:20px 0 8px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+  .opt{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px 16px;margin:0 0 8px;border:2px solid var(--line);border-radius:12px;background:#fff;font:inherit;color:inherit;cursor:pointer;min-height:56px}
+  .opt .t{font-weight:700;font-size:16px}
+  .opt .d{font-size:12px;color:var(--mute)}
+  .opt[aria-pressed="true"]{border-color:var(--green2);background:#dcfce7}
+  .opt[disabled]{opacity:.5;cursor:not-allowed}
+  .dot{width:20px;height:20px;border-radius:50%;border:2px solid #94a3b8;flex:none}
+  .opt[aria-pressed="true"] .dot{border-color:var(--green2);background:var(--green2);box-shadow:inset 0 0 0 4px #dcfce7}
+  input.pin{width:100%;font:inherit;font-size:22px;letter-spacing:.4em;text-align:center;padding:12px;border:2px solid var(--line);border-radius:12px;margin:0 0 8px;-webkit-user-select:text;user-select:text}
+  input.pin:focus{outline:none;border-color:var(--green2)}
+  input.pin::placeholder{letter-spacing:0;font-size:15px;color:#94a3b8}
+  .btn{display:block;width:100%;font:inherit;font-weight:800;font-size:17px;padding:15px;border:0;border-radius:12px;background:var(--green);color:#fff;cursor:pointer;margin-top:14px}
+  .btn.alt{background:#fff;color:var(--ink);border:2px solid var(--line)}
+  .btn[disabled]{opacity:.45;cursor:not-allowed}
+  .err{color:#b91c1c;font-size:13px;min-height:18px;margin:2px 0 0}
+  .note{font-size:12px;color:var(--mute);margin-top:12px}
+  /* ---------- running ---------- */
+  #run{position:fixed;inset:0;background:#fff}
+  #frame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+  #corner{position:absolute;top:0;right:0;width:64px;height:64px;z-index:5;background:transparent}
+  #wait{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(15,23,42,.94);color:#fff;text-align:center;padding:24px}
+  #wait h2{color:#fff;font-size:26px;margin:0 0 8px;text-transform:none;letter-spacing:0}
+  /* ---------- PIN / menu overlay ---------- */
+  #gate{position:fixed;inset:0;z-index:20;background:rgba(15,23,42,.8);display:flex;align-items:center;justify-content:center;padding:16px}
+  #gate .card{width:100%;max-width:380px;background:#fff;border-radius:18px;padding:22px}
+  #gate h3{margin:0 0 10px;font-size:18px}
+</style>
+</head>
+<body>
+
+<!-- ============ SETUP ============ -->
+<div id="setup" class="hidden">
+  <div class="card">
+    <h1 id="setup-title">ClassPass setup</h1>
+    <p class="sub" id="setup-sub">Pick this device's room and what it does. You only do this once.</p>
+
+    <h2>Room</h2>
+    <div id="rooms"></div>
+
+    <h2>This device is a</h2>
+    <div id="modes"></div>
+
+    <h2 id="pin-h">Set a PIN</h2>
+    <input class="pin" id="pin1" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="PIN (4-8 digits)">
+    <input class="pin" id="pin2" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="Type it again">
+    <p class="note" id="pin-note">The PIN is needed later to change the room or mode (tap the top-right corner 5 times).</p>
+    <p class="err" id="setup-err"></p>
+
+    <button class="btn" id="start">Start</button>
+    <button class="btn alt hidden" id="setup-cancel">Cancel</button>
+  </div>
+</div>
+
+<!-- ============ RUNNING ============ -->
+<div id="run" class="hidden">
+  <iframe id="frame" title="ClassPass" allow="fullscreen"></iframe>
+  <div id="corner" aria-hidden="true"></div>
+  <div id="wait" class="hidden">
+    <h2>Waiting for Wi-Fi</h2>
+    <div>ClassPass will start again by itself.</div>
+  </div>
+</div>
+
+<!-- ============ PIN GATE + MENU ============ -->
+<div id="gate" class="hidden">
+  <div class="card">
+    <div id="gate-pin">
+      <h3>Enter PIN</h3>
+      <input class="pin" id="gate-input" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="PIN">
+      <p class="err" id="gate-err"></p>
+      <button class="btn" id="gate-ok">OK</button>
+      <button class="btn alt" id="gate-cancel">Cancel</button>
+    </div>
+    <div id="gate-menu" class="hidden">
+      <h3 id="gate-room">Settings</h3>
+      <button class="btn alt" id="menu-reload">Reload</button>
+      <button class="btn alt" id="menu-change">Change room or mode</button>
+      <button class="btn alt" id="menu-close">Back to ClassPass</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ---- What this launcher offers --------------------------------------
+  // Room keys must match the keys in ROOMS in config.js.
+  var ROOM_LIST = [
+    { key: '176', name: 'Room 176', sub: 'Chelan High School' },
+    { key: '150', name: 'Room 150', sub: 'Chelan High School' },
+    { key: 'dev', name: 'Dev / test room', sub: 'For testing only' }
+  ];
+  // Teacher mode needs native Google sign-in inside the Android app (Google
+  // does not allow its sign-in page inside an app's web view). Until that is
+  // added, only Kiosk mode can be picked.
+  var MODE_LIST = [
+    { key: 'kiosk',   name: 'Classroom kiosk', sub: 'Student check-in and passes. Stays on and full-screen.', page: 'index.html',   enabled: true },
+    { key: 'teacher', name: 'Teacher dashboard', sub: 'Coming in the next app update (needs Google sign-in).', page: 'teacher.html', enabled: false }
+  ];
+  var STORE_KEY = 'classpassApp.v1';
+  var TAPS_NEEDED = 5, TAP_WINDOW_MS = 3000;
+
+  function $(id) { return document.getElementById(id); }
+  function show(id, on) { $(id).classList.toggle('hidden', !on); }
+
+  // ---- Saved settings (stays on this device) --------------------------
+  function load() {
+    try { var s = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); if (s && s.room && s.mode && s.pin) return s; } catch (e) {}
+    return null;
+  }
+  function save(s) { try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); return true; } catch (e) { return false; } }
+
+  // ---- PIN hashing (a PIN is a lock for a classroom, not a bank vault) -
+  function hashPin(pin) {
+    var salt = 'classpass-app-v1:';
+    if (window.crypto && crypto.subtle && window.TextEncoder) {
+      return crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + pin)).then(function (buf) {
+        return Array.prototype.map.call(new Uint8Array(buf), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+      });
+    }
+    return Promise.resolve('plain:' + pin);
+  }
+
+  // ---- Setup screen ----------------------------------------------------
+  var chosenRoom = null, chosenMode = 'kiosk', changing = false;
+
+  function renderChoices() {
+    var rooms = $('rooms'); rooms.innerHTML = '';
+    ROOM_LIST.forEach(function (r) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'opt'; b.setAttribute('data-room', r.key);
+      b.setAttribute('aria-pressed', chosenRoom === r.key ? 'true' : 'false');
+      b.innerHTML = '<span class="dot"></span><span><div class="t"></div><div class="d"></div></span>';
+      b.querySelector('.t').textContent = r.name; b.querySelector('.d').textContent = r.sub;
+      b.addEventListener('click', function () { chosenRoom = r.key; renderChoices(); });
+      rooms.appendChild(b);
+    });
+    var modes = $('modes'); modes.innerHTML = '';
+    MODE_LIST.forEach(function (m) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'opt'; b.setAttribute('data-mode', m.key);
+      b.disabled = !m.enabled;
+      b.setAttribute('aria-pressed', chosenMode === m.key ? 'true' : 'false');
+      b.innerHTML = '<span class="dot"></span><span><div class="t"></div><div class="d"></div></span>';
+      b.querySelector('.t').textContent = m.name; b.querySelector('.d').textContent = m.sub;
+      b.addEventListener('click', function () { if (m.enabled) { chosenMode = m.key; renderChoices(); } });
+      modes.appendChild(b);
+    });
+  }
+
+  function openSetup(isChange) {
+    changing = !!isChange;
+    var s = load();
+    chosenRoom = (isChange && s) ? s.room : null;
+    chosenMode = (isChange && s) ? s.mode : 'kiosk';
+    $('setup-title').textContent = isChange ? 'Change room or mode' : 'ClassPass setup';
+    $('setup-sub').textContent = isChange ? 'Pick the new room. Leave the PIN boxes empty to keep the current PIN.' : "Pick this device's room and what it does. You only do this once.";
+    $('pin-h').textContent = isChange ? 'New PIN (optional)' : 'Set a PIN';
+    $('pin1').value = ''; $('pin2').value = ''; $('setup-err').textContent = '';
+    show('setup-cancel', isChange);
+    renderChoices();
+    show('run', false); show('gate', false); show('setup', true);
+  }
+
+  function finishSetup() {
+    var err = $('setup-err'); err.textContent = '';
+    if (!chosenRoom) { err.textContent = 'Pick a room first.'; return; }
+    var p1 = $('pin1').value, p2 = $('pin2').value, old = load();
+    var keepOld = changing && old && !p1 && !p2;
+    if (!keepOld) {
+      if (!/^\d{4,8}$/.test(p1)) { err.textContent = 'The PIN needs 4 to 8 digits.'; return; }
+      if (p1 !== p2) { err.textContent = 'The two PINs do not match.'; return; }
+    }
+    var pinPromise = keepOld ? Promise.resolve(old.pin) : hashPin(p1);
+    pinPromise.then(function (pinHash) {
+      if (!save({ room: chosenRoom, mode: chosenMode, pin: pinHash })) {
+        err.textContent = 'This device would not save the setting. Check that storage is allowed.'; return;
+      }
+      show('setup', false);
+      startRun();
+    });
+  }
+
+  // ---- Running ---------------------------------------------------------
+  var wakeLock = null;
+  function keepAwake() {
+    try {
+      if (navigator.wakeLock && navigator.wakeLock.request) {
+        navigator.wakeLock.request('screen').then(function (l) { wakeLock = l; }).catch(function () {});
+      }
+    } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && !$('run').classList.contains('hidden')) keepAwake(); });
+
+  function pageUrl() {
+    var s = load();
+    var m = MODE_LIST.filter(function (x) { return x.key === s.mode; })[0] || MODE_LIST[0];
+    return new URL(m.page + '?room=' + encodeURIComponent(s.room), location.href).href;
+  }
+
+  function startRun() {
+    var s = load();
+    if (!s) { openSetup(false); return; }
+    show('setup', false); show('gate', false); show('run', true);
+    if (navigator.onLine === false) { show('wait', true); } else { show('wait', false); $('frame').src = pageUrl(); }
+    keepAwake();
+  }
+  window.addEventListener('online', function () { if (!$('run').classList.contains('hidden')) { show('wait', false); $('frame').src = pageUrl(); } });
+  window.addEventListener('offline', function () { /* the page inside keeps retrying by itself; only block the screen if nothing is loaded */ });
+
+  // ---- Hidden corner: 5 quick taps -> PIN -> menu ---------------------
+  var taps = [];
+  $('corner').addEventListener('click', function () {
+    var now = Date.now();
+    taps = taps.filter(function (t) { return now - t < TAP_WINDOW_MS; });
+    taps.push(now);
+    if (taps.length >= TAPS_NEEDED) { taps = []; openGate(); }
+  });
+
+  function openGate() {
+    $('gate-input').value = ''; $('gate-err').textContent = '';
+    show('gate-menu', false); show('gate-pin', true); show('gate', true);
+    setTimeout(function () { $('gate-input').focus(); }, 50);
+  }
+  function closeGate() { show('gate', false); }
+
+  $('gate-cancel').addEventListener('click', closeGate);
+  $('gate-ok').addEventListener('click', function () {
+    var s = load(); if (!s) { closeGate(); return; }
+    hashPin($('gate-input').value).then(function (h) {
+      if (h === s.pin) {
+        var room = ROOM_LIST.filter(function (r) { return r.key === s.room; })[0];
+        $('gate-room').textContent = (room ? room.name : s.room) + ' - ' + (s.mode === 'teacher' ? 'Teacher' : 'Kiosk');
+        show('gate-pin', false); show('gate-menu', true);
+      } else {
+        $('gate-err').textContent = 'Wrong PIN.'; $('gate-input').value = '';
+      }
+    });
+  });
+  $('gate-input').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('gate-ok').click(); });
+  $('menu-close').addEventListener('click', closeGate);
+  $('menu-reload').addEventListener('click', function () { closeGate(); $('frame').src = pageUrl(); });
+  $('menu-change').addEventListener('click', function () { closeGate(); openSetup(true); });
+
+  $('start').addEventListener('click', finishSetup);
+  $('setup-cancel').addEventListener('click', startRun);
+
+  // ---- Go --------------------------------------------------------------
+  if (load()) startRun(); else openSetup(false);
+})();
+</script>
+</body>
+</html>
