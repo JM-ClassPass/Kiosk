@@ -32,18 +32,35 @@ export function dateKey(d = new Date()) {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+// TESTING AID, dev room only: add &testbell=14:35 (or several, comma
+// separated, 24-hour) to the dashboard and/or kiosk URL to add extra bells at
+// those times today, so the feature can be tried for real without waiting for
+// a period to end. Ignored in every other room, so it can never fire in a
+// real classroom.
+function testBells(now) {
+    if (APP_CONFIG.roomKey !== 'dev') return [];
+    const raw = new URLSearchParams(window.location.search).get('testbell');
+    if (!raw) return [];
+    return raw.split(',').map(x => x.trim()).filter(x => /^\d{1,2}:\d{2}$/.test(x)).map(x => {
+        const [h, m] = x.split(':').map(Number);
+        const t = new Date(now);
+        t.setHours(h, m, 0, 0);
+        return { name: 'Test bell', time: t };
+    });
+}
+
 // Today's bell times (one per period, lunch excluded) as Date objects.
 export function getFireTimes(now = new Date(), earlyRelease = false) {
     if (!autoCheckoutAvailable) return [];
     const sched = BELL_SCHEDULES[cfg.schedule];
     const list = earlyRelease ? sched.earlyRelease : sched.schedules[sched.days[now.getDay()]];
-    if (!list) return []; // weekend
-    return list.filter(p => p.fire !== false).map(p => {
+    const bells = (list || []).filter(p => p.fire !== false).map(p => { // no list = weekend
         const [h, m] = p.end.split(':').map(Number);
         const t = new Date(now);
         t.setHours(h, m, 0, 0);
         return { name: p.name, time: t };
     });
+    return bells.concat(testBells(now)).sort((a, b) => a.time - b.time);
 }
 
 // The next bell still ahead of `now` today, or null once the day is done.

@@ -903,7 +903,11 @@ onValue(ref(db, 'kiosk_settings'), s => {
         if (btn) btn.setAttribute('data-enabled', enabled ? 'true' : 'false');
     });
     const requirePhone = data.requirePhoneCheckin !== false;
-    if (toggleRequirePhone) toggleRequirePhone.setAttribute('data-enabled', requirePhone ? 'true' : 'false');
+    if (toggleRequirePhone) {
+        toggleRequirePhone.setAttribute('data-enabled', requirePhone ? 'true' : 'false');
+        const bar = toggleRequirePhone.parentElement; // the whole "Require Phone for Passes" row goes green while it's on
+        if (bar) bar.classList.toggle('toggle-bar-on', requirePhone);
+    }
 });
 
 APP_CONFIG.enabledPassTypes.forEach(pt => {
@@ -944,6 +948,8 @@ function renderAutoCheckout() {
     const statusEl = document.getElementById('auto-checkout-status');
     if (!autoBtn || !earlyBtn || !statusEl) return;
     autoBtn.setAttribute('data-enabled', autoCheckoutState.enabled ? 'true' : 'false');
+    const bar = document.getElementById('auto-checkout-bar');
+    if (bar) bar.classList.toggle('toggle-bar-on', autoCheckoutState.enabled); // green while Auto is on
     earlyBtn.setAttribute('data-enabled', autoCheckoutState.earlyRelease ? 'true' : 'false');
     if (!autoCheckoutState.enabled) {
         statusEl.textContent = 'Auto check-out off';
