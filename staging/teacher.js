@@ -2,6 +2,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebas
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 import { getDatabase, ref, get, onValue, set, push, remove } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 import { APP_CONFIG, PASS_TYPES, escapeHtml, applyBranding } from "./config.js";
+import { startAutoCheckout, autoCheckoutAvailable, nextFire, dateKey, formatClock } from "./autocheckout.js";
 
 // 1. Initialize Firebase App, Auth & DB
 const app = initializeApp(APP_CONFIG.firebaseConfig);
@@ -128,6 +129,7 @@ onAuthStateChanged(auth, async (user) => {
       if (userProfile) userProfile.classList.remove("hidden");
 
       console.log(`Teacher authorized on Dashboard: ${user.email}`);
+      initAutoCheckout();
     } else {
       if (loginError) loginError.textContent = "Access Denied: this account isn't on the approved teacher list. Ask an admin to add your UID.";
       if (userProfile) userProfile.classList.add("hidden");
@@ -924,6 +926,64 @@ if (toggleRequirePhone) {
             alert("Couldn't update the setting: " + err.message);
         });
     });
+}
+
+// ==========================================
+// AUTO CHECK OUT ALL (rooms with autoCheckout in config.js only)
+// A switch next to the Check Out All button. When on, everything still out
+// is checked in at the end of each period (see autocheckout.js). The
+// "Early release today" switch swaps in the early-release bell times and
+// turns itself off tomorrow, because it stores today's date, not true/false.
+// ==========================================
+let autoCheckoutState = { enabled: false, earlyRelease: false };
+let autoCheckoutStarted = false;
+
+function renderAutoCheckout() {
+    const autoBtn = document.getElementById('toggle-auto-checkout');
+    const earlyBtn = document.getElementById('toggle-early-release');
+    const statusEl = document.getElementById('auto-checkout-status');
+    if (!autoBtn || !earlyBtn || !statusEl) return;
+    autoBtn.setAttribute('data-enabled', autoCheckoutState.enabled ? 'true' : 'false');
+    earlyBtn.setAttribute('data-enabled', autoCheckoutState.earlyRelease ? 'true' : 'false');
+    if (!autoCheckoutState.enabled) {
+        statusEl.textContent = 'Auto check-out off';
+        return;
+    }
+    const next = nextFire(new Date(), autoCheckoutState.earlyRelease);
+    statusEl.textContent = next
+        ? `Auto: next ${formatClock(next.time)} (${next.name})`
+        : 'Auto: done for today';
+}
+
+function initAutoCheckout() {
+    if (!autoCheckoutAvailable || autoCheckoutStarted) return;
+    autoCheckoutStarted = true;
+    const switchWrap = document.getElementById('auto-checkout-switch');
+    const rowWrap = document.getElementById('auto-checkout-row');
+    if (switchWrap) switchWrap.classList.remove('hidden');
+    if (rowWrap) rowWrap.classList.remove('hidden');
+
+    const autoBtn = document.getElementById('toggle-auto-checkout');
+    const earlyBtn = document.getElementById('toggle-early-release');
+    if (autoBtn) autoBtn.addEventListener('click', () => {
+        set(ref(db, 'kiosk_settings/autoCheckout/enabled'), !autoCheckoutState.enabled).catch(err => {
+            console.error('Toggle auto check-out failed:', err);
+            alert("Couldn't update the setting: " + err.message);
+        });
+    });
+    if (earlyBtn) earlyBtn.addEventListener('click', () => {
+        set(ref(db, 'kiosk_settings/autoCheckout/earlyReleaseDate'), autoCheckoutState.earlyRelease ? null : dateKey()).catch(err => {
+            console.error('Toggle early release failed:', err);
+            alert("Couldn't update the setting: " + err.message);
+        });
+    });
+
+    startAutoCheckout({
+        db,
+        who: 'teacher',
+        onState: st => { autoCheckoutState = st; renderAutoCheckout(); }
+    });
+    setInterval(renderAutoCheckout, 30000); // keep the "next bell" time current
 }
 
 onValue(ref(db, 'pending_roster_approvals'), s => {

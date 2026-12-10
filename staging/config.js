@@ -72,6 +72,60 @@ export const PASS_TYPES = {
   }
 };
 
+// ---------------------------------------------------------------------------
+// BELL SCHEDULES (used by the optional "Auto check out all" feature)
+// A room opts in with   autoCheckout: { schedule: "chs" }   in ROOMS below.
+// "days" maps getDay() (0 = Sun ... 6 = Sat) to one of the schedules; days
+// not listed (weekends) never fire. Each period has an "end" time (24-hour
+// HH:MM) when everything still checked out gets checked back in. Lunch is
+// listed with fire:false so it is skipped. "earlyRelease" is used on days
+// the teacher flips the dashboard's "Early release today" switch.
+// Source: 2026-27 Bell Schedule MS-HS.pdf (Chelan High School).
+// ---------------------------------------------------------------------------
+export const BELL_SCHEDULES = {
+  chs: {
+    days: { 1: "lateStart", 2: "advisory", 3: "regular", 4: "regular", 5: "regular" },
+    schedules: {
+      // Monday late start
+      lateStart: [
+        { name: "1st Period", end: "10:53" },
+        { name: "2nd Period", end: "12:01" },
+        { name: "3rd Period", end: "12:50" },
+        { name: "Lunch",      end: "13:20", fire: false },
+        { name: "4th Period", end: "14:14" },
+        { name: "5th Period", end: "15:05" }
+      ],
+      // Tuesday (advisory schedule)
+      advisory: [
+        { name: "1st Period", end: "09:50" },
+        { name: "2nd Period", end: "11:15" },
+        { name: "3rd Period", end: "12:10" },
+        { name: "Lunch",      end: "12:45", fire: false },
+        { name: "4th Period", end: "13:40" },
+        { name: "Advisory",   end: "14:14" },
+        { name: "5th Period", end: "15:05" }
+      ],
+      // Wednesday / Thursday / Friday
+      regular: [
+        { name: "1st Period", end: "09:50" },
+        { name: "2nd Period", end: "11:15" },
+        { name: "3rd Period", end: "12:20" },
+        { name: "Lunch",      end: "12:55", fire: false },
+        { name: "4th Period", end: "14:00" },
+        { name: "5th Period", end: "15:05" }
+      ]
+    },
+    earlyRelease: [
+      { name: "1st Period", end: "09:00" },
+      { name: "2nd Period", end: "09:40" },
+      { name: "3rd Period", end: "10:20" },
+      { name: "4th Period", end: "11:00" },
+      { name: "5th Period", end: "11:40" },
+      { name: "Lunch",      end: "12:15", fire: false }
+    ]
+  }
+};
+
 const ROOMS = {
   "176": {
     schoolName: "Chelan High",
@@ -83,6 +137,9 @@ const ROOMS = {
     },
     enablePhoneStorage: true,
     enabledPassTypes: ["bathroom", "hall"],
+    // Optional: lets the dashboard offer "Auto check out all" at each bell
+    // (see BELL_SCHEDULES above). Rooms that leave this out are unaffected.
+    autoCheckout: { schedule: "chs" },
     // Dedicated permanent sign-in used by this room's kiosk (not a real
     // mailbox). This is public the same way everything else in this file
     // is public — access control comes from database.rules.json on this
@@ -112,6 +169,9 @@ const ROOMS = {
     },
     enablePhoneStorage: true,
     enabledPassTypes: ["bathroom", "hall"],
+    // Optional: lets the dashboard offer "Auto check out all" at each bell
+    // (see BELL_SCHEDULES above). Rooms that leave this out are unaffected.
+    autoCheckout: { schedule: "chs" },
     kioskAuth: {
       email: "classpass-room150@chelanschools.net",
       password: "Michael2026!"
@@ -138,6 +198,9 @@ const ROOMS = {
     },
     enablePhoneStorage: true,
     enabledPassTypes: ["bathroom", "hall"],
+    // Optional: lets the dashboard offer "Auto check out all" at each bell
+    // (see BELL_SCHEDULES above). Rooms that leave this out are unaffected.
+    autoCheckout: { schedule: "chs" },
     kioskAuth: {
       email: "jm-classpass-dev@jdoggg.com",
       password: "Classpassdev2026!"

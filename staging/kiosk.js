@@ -2,6 +2,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebas
 import { getAuth, signInWithEmailAndPassword, signOut, setPersistence, browserSessionPersistence } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 import { getDatabase, ref, onValue, get, set, push, remove, serverTimestamp, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 import { APP_CONFIG, PASS_TYPES, applyBranding, escapeHtml } from "./config.js";
+import { startAutoCheckout } from "./autocheckout.js";
 
 // 1. Initialize Firebase App, Auth, and Database
 const app = initializeApp(APP_CONFIG.firebaseConfig);
@@ -194,6 +195,10 @@ setPersistence(auth, browserSessionPersistence)
         t.classList.toggle('opacity-40', !isModeKioskEnabled(mode));
       });
     }
+
+    // Automatic check out all at each bell, when the teacher has it switched
+    // on from the dashboard. Does nothing in rooms without autoCheckout.
+    startAutoCheckout({ db, who: 'kiosk' });
 
     onValue(ref(db, 'kiosk_settings'), (snap) => {
       const data = snap.val() || {};
