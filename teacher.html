@@ -124,9 +124,20 @@
                         <h2 class="text-lg font-bold flex items-center gap-2">
                             <span>📱</span> Devices Checked-In
                         </h2>
-                        <button onclick="clearAllActivity()" class="bg-red-700 hover:bg-red-800 text-white text-xs font-bold px-3 py-1.5 rounded-lg flex items-center gap-1 shadow-sm">
-                            Check Out All
-                        </button>
+                        <div class="flex items-center gap-2">
+                            <!-- Auto check out all: shown by teacher.js only in rooms that set autoCheckout in config.js -->
+                            <div id="auto-checkout-switch" class="hidden">
+                                <div class="flex items-center gap-1.5" title="Automatically check everyone out at the end of each period">
+                                    <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Auto</span>
+                                    <button type="button" id="toggle-auto-checkout" class="pass-toggle" data-enabled="false" aria-label="Toggle automatic check out all at the end of each period">
+                                        <span class="pass-toggle-knob"></span>
+                                    </button>
+                                </div>
+                            </div>
+                            <button onclick="clearAllActivity()" class="bg-red-700 hover:bg-red-800 text-white text-xs font-bold px-3 py-1.5 rounded-lg flex items-center gap-1 shadow-sm">
+                                Check Out All
+                            </button>
+                        </div>
                     </div>
                     <div class="flex justify-between items-center text-xs font-semibold text-slate-500">
                         <span id="dash-phone-count" class="text-chelan font-bold">0 Students</span>
@@ -142,6 +153,17 @@
                         <button type="button" id="toggle-require-phone" class="pass-toggle" data-enabled="true" aria-label="Toggle whether a phone must be checked in before getting a pass">
                             <span class="pass-toggle-knob"></span>
                         </button>
+                    </div>
+                    <div id="auto-checkout-row" class="hidden">
+                        <div id="auto-checkout-bar" class="flex justify-between items-center bg-slate-50 rounded-lg px-2 py-1">
+                            <span id="auto-checkout-status" class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Auto check-out off</span>
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Early release today</span>
+                                <button type="button" id="toggle-early-release" class="pass-toggle" data-enabled="false" aria-label="Use the early release bell schedule for today">
+                                    <span class="pass-toggle-knob"></span>
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
                 
@@ -240,7 +262,7 @@
                         <span><b>CI-XX:</b> Check-In (Pocket XX)</span>
                         <span><b>COS:</b> Check-Out (Kiosk)</span>
                         <span><b>COT:</b> Check-Out (Teacher)</span>
-                        <span><b>COA:</b> Check-Out All</span>
+                        <span><b>COA:</b> Check-Out All (Auto = at the bell)</span>
                         <span><b>COED:</b> End of Day</span>
                         <span><b>BP-O/I:</b> Bathroom Out/In</span>
                         <span><b>HP-O/I:</b> Hall Pass Out/In</span>

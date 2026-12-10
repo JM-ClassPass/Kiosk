@@ -496,3 +496,9 @@ html, body {
 .att-pill-btn.att-pill-active{background:#ffffff;color:#047857;box-shadow:0 1px 2px rgba(15,23,42,.15);}
 .att-pill-btn#att-view-absent.att-pill-active{color:#be123c;}
 .att-pill-count{font-weight:900;}
+/* A toggle row (Auto check-out, Require Phone for Passes) turns green while
+   its switch is on - same green as the Phone badge in the running log:
+   green-100 background, green-800 text, green-300 outline. The outline is an
+   inset shadow so the row never changes size when it switches. */
+.toggle-bar-on{background-color:#dcfce7;box-shadow:inset 0 0 0 1px #86efac;}
+.toggle-bar-on span{color:#166534;}
