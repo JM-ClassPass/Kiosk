@@ -971,11 +971,15 @@ function initAutoCheckout() {
 
     const autoBtn = document.getElementById('toggle-auto-checkout');
     const earlyBtn = document.getElementById('toggle-early-release');
-    if (autoBtn) autoBtn.addEventListener('click', () => {
-        set(ref(db, 'kiosk_settings/autoCheckout/enabled'), !autoCheckoutState.enabled).catch(err => {
+    if (autoBtn) autoBtn.addEventListener('click', async () => {
+        try {
+            // Turning ON stamps the time first, so the catch-up logic only covers bells that ring after this.
+            if (!autoCheckoutState.enabled) await set(ref(db, 'kiosk_settings/autoCheckout/enabledAt'), Date.now());
+            await set(ref(db, 'kiosk_settings/autoCheckout/enabled'), !autoCheckoutState.enabled);
+        } catch (err) {
             console.error('Toggle auto check-out failed:', err);
             alert("Couldn't update the setting: " + err.message);
-        });
+        }
     });
     if (earlyBtn) earlyBtn.addEventListener('click', () => {
         set(ref(db, 'kiosk_settings/autoCheckout/earlyReleaseDate'), autoCheckoutState.earlyRelease ? null : dateKey()).catch(err => {
